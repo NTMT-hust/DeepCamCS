@@ -1,10 +1,9 @@
 """Attribution-guided input-gradient penalty ("right for the right reasons").
 
-Training loss = focal loss (whole batch) + lambda * mean_b ||grad_x S(x_b) * m_b||^2 / |m_b|  (b in a random
-subset of ``penalty_samples`` samples of the batch)
+Training loss = focal loss (whole batch) + lambda * mean_b ||grad_x S(x_b) * m_b||^2 / |m_b|,
+where the penalty covers every batch sample and is evaluated in memory-bounded chunks.
 
-* ``S``: log p(a | x) - log p(b | x) for samples labelled a or b (``penalty_pair``, LumA / LumB: the a-vs-b
-  decision the model gets most wrong), log p(y | x) for the others.
+* ``S``: sum over classes k of log p(k | x).
 * ``m_b``: the guidance mask of sample b's class - gene pixels the model uses for the wrong reasons
   (``MaskBuilder``), rebuilt on a schedule from the current model with Grad-CAM on the validation split.
   Per sample, the top ``topk_ratio`` of its gene pixels by "wrong-reason" score is selected: -Grad-CAM if
@@ -13,9 +12,9 @@ subset of ``penalty_samples`` samples of the batch)
   The top ``protect_top_fraction`` of each omics' genes by ANOVA F on the training split are never masked,
   and empty pixels never are.
 
-The penalty gradient is computed exactly with one extra forward-mode (JVP) pass instead of PyTorch's
+The penalty gradient is computed exactly with one extra forward-mode (JVP) pass per chunk instead of PyTorch's
 double backward, which is ~40x slower for EfficientNet's depthwise convolutions. The penalty passes run in
-training mode on the drawn samples (BatchNorm with their batch statistics) without touching the BatchNorm
+training mode on each chunk (BatchNorm with that chunk's batch statistics) without touching the BatchNorm
 running statistics, which only the focal-loss pass updates.
 """
 from __future__ import annotations
@@ -36,20 +35,10 @@ from .config import GuidanceConfig
 # ==============================================================================================
 # Penalty
 # ==============================================================================================
-def penalty_objective(class_names: list, cfg: GuidanceConfig) -> tuple:
-    """``("pair", a, b)`` with the class indices of ``penalty_pair``."""
-    missing = [c for c in cfg.penalty_pair if c not in class_names]
-    if missing:
-        raise ValueError(f"guidance.penalty_pair {cfg.penalty_pair}: unknown classes {missing} (have {class_names})")
-    return ("pair", class_names.index(cfg.penalty_pair[0]), class_names.index(cfg.penalty_pair[1]))
-
-
-def _objective(log_probs: torch.Tensor, labels: torch.Tensor, target: tuple) -> torch.Tensor:
-    """Scalar S summed over the batch, from per-class log-probabilities [B, K]."""
-    _, a, b = target
-    own = log_probs.gather(1, labels.unsqueeze(1)).squeeze(1)
-    in_pair = (labels == a) | (labels == b)
-    return torch.where(in_pair, log_probs[:, a] - log_probs[:, b], own).sum()
+def _objective(log_probs: torch.Tensor, labels: torch.Tensor | None = None,
+               target: tuple | None = None) -> torch.Tensor:
+    """Sum ``log p(k|x)`` over classes and samples; labels/target remain accepted for API compatibility."""
+    return log_probs.sum()
 
 
 def _log_softmax_primitive(out: torch.Tensor) -> torch.Tensor:
@@ -116,7 +105,8 @@ def _dual_pass(model: nn.Module):
             m.num_batches_tracked.copy_(n)
 
 
-def penalty(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, mask: torch.Tensor, target: tuple) -> tuple:
+def penalty(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, mask: torch.Tensor,
+            target: tuple | None = None) -> tuple:
     """``(term, value)``: ``value`` = mean_b ||g_b m_b||^2 / |m_b| for the batch ``x`` with one mask per
     sample ([B, C, H, W]); ``term`` has that value and its exact gradient in the model parameters.
 
@@ -152,25 +142,58 @@ def penalty(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, mask: torch
     return surrogate - surrogate.detach() + value, value       # value = penalty, gradient = d penalty / d theta
 
 
-def guided_loss(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, criterion: nn.Module, mask: torch.Tensor,
-                lambda_reg: float, target: tuple, n_samples: int, generator: torch.Generator | None = None) -> tuple:
-    """``criterion(model(x), y) + lambda * penalty``; the penalty uses ``min(n_samples, B)`` samples drawn
-    without replacement (``generator``, CPU) and their masks (``mask`` [B, C, H, W]).
+def _penalty_chunks(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, mask: torch.Tensor,
+                    chunk_size: int):
+    """Yield weighted penalty terms/values for chunks covering every sample exactly once."""
+    batch_size = x.size(0)
+    for start in range(0, batch_size, chunk_size):
+        stop = min(start + chunk_size, batch_size)
+        fraction = (stop - start) / batch_size
+        with _batch_statistics_only(model):
+            term, value = penalty(model, x[start:stop].detach(), labels[start:stop], mask[start:stop])
+        yield term * fraction, value * fraction
 
-    The first penalty pass uses the fused BatchNorm with batch statistics only, the forward-mode pass the
-    primitive one, so neither updates the BatchNorm running statistics: they are updated once per step, by the
-    focal-loss pass (an in-place update before the backward pass would also invalidate the focal-loss graph).
-    The subset estimates the batch mean without bias; memory: the penalty passes cost ~n_samples images.
-    Returns ``(logits, total_loss, penalty_value)``.
+
+def guided_loss(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, criterion: nn.Module, mask: torch.Tensor,
+                lambda_reg: float, target: tuple | None, n_samples: int,
+                generator: torch.Generator | None = None) -> tuple:
+    """Compatibility helper with a differentiable sampled penalty.
+
+    The pipeline training loop uses :func:`guided_backward`, which evaluates every batch sample in
+    memory-bounded chunks. ``target`` is accepted for API compatibility but no longer affects the objective.
     """
-    dev = x.device
     logits = model(x)
     loss = criterion(logits, labels)
     k = min(int(n_samples), x.size(0))
-    idx = torch.randperm(x.size(0), generator=generator)[:k].to(dev)
+    idx = torch.randperm(x.size(0), generator=generator)[:k].to(x.device)
     with _batch_statistics_only(model):
-        term, value = penalty(model, x[idx].detach(), labels[idx], mask[idx], target)
+        term, value = penalty(model, x[idx].detach(), labels[idx], mask[idx])
     return logits, loss + lambda_reg * term, value
+
+
+def guided_backward(model: nn.Module, x: torch.Tensor, labels: torch.Tensor, criterion: nn.Module, mask: torch.Tensor,
+                    lambda_reg: float, chunk_size: int) -> tuple:
+    """Backpropagate focal loss and all-sample guidance penalty using bounded-memory chunks.
+
+    The full-batch focal pass updates BatchNorm running statistics once. Each penalty chunk uses its own batch
+    statistics without updating those running statistics, and its parameter gradients are accumulated before
+    moving to the next chunk. Returns detached logits, total scalar loss, and mean penalty value.
+    """
+    logits = model(x)
+    loss = criterion(logits, labels)
+    if not torch.isfinite(loss):
+        raise FloatingPointError(f"non-finite classification loss ({float(loss.detach())})")
+    loss.backward()
+
+    reg_value = loss.detach().new_zeros(())
+    for term, value in _penalty_chunks(model, x, labels, mask, max(1, int(chunk_size))):
+        if not torch.isfinite(value):
+            raise FloatingPointError(f"non-finite gradient penalty ({float(value.detach())})")
+        if term.requires_grad:
+            (lambda_reg * term).backward()
+        reg_value = reg_value + value.detach()
+    total = loss.detach() + lambda_reg * reg_value
+    return logits.detach(), total, reg_value
 
 
 # ==============================================================================================

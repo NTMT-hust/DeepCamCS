@@ -22,7 +22,7 @@ from torch.utils.data import DataLoader, Dataset
 
 from .augmentation import ClassAwareAugmenter
 from .config import Config
-from .guidance import FeatureRelevance, MaskBuilder, format_mask_check, guided_loss, is_mask_epoch, penalty_objective
+from .guidance import FeatureRelevance, MaskBuilder, format_mask_check, guided_backward, is_mask_epoch
 from .losses import FocalLoss, inverse_frequency_weights
 from .metrics import compute_metrics
 from .model import build_model
@@ -74,8 +74,8 @@ def sgd_schedule(model: torch.nn.Module, t) -> tuple:
     return optimizer, torch.optim.lr_scheduler.SequentialLR(optimizer, [warmup, cosine], milestones=[warm])
 
 
-def _train_epoch(model, loader, criterion, optimizer, device, augmenter, mask, lambda_reg, target,
-                 penalty_samples: int, penalty_rng: torch.Generator) -> dict:
+def _train_epoch(model, loader, criterion, optimizer, device, augmenter, mask, lambda_reg,
+                 penalty_chunk_size: int) -> dict:
     """One pass over the training data. ``mask`` None = no penalty this epoch."""
     model.train()
     tot_loss = tot_reg = 0.0
@@ -88,14 +88,16 @@ def _train_epoch(model, loader, criterion, optimizer, device, augmenter, mask, l
         if mask is None:
             logits = model(x)
             loss = criterion(logits, y)
+            value = float(loss.detach())
+            if not math.isfinite(value):
+                raise FloatingPointError(f"non-finite training loss ({value})")
+            loss.backward()
         else:
-            logits, loss, reg = guided_loss(model, x, y, criterion, mask[y], lambda_reg, target, penalty_samples,
-                                            penalty_rng)
+            logits, loss, reg = guided_backward(model, x, y, criterion, mask[y], lambda_reg, penalty_chunk_size)
             tot_reg += float(reg)
         value = float(loss.detach())
         if not math.isfinite(value):
             raise FloatingPointError(f"non-finite training loss ({value})")
-        loss.backward()
         optimizer.step()
         tot_loss += value
         ys.append(y.cpu())
@@ -141,9 +143,6 @@ def train_fold(cfg: Config, images: torch.Tensor, labels: np.ndarray, train_idx:
     if g.enabled and g.protect_top_fraction > 0 and protected is None:
         raise ValueError("guidance.protect_top_fraction needs the ANOVA ranks of the training split")
     mask_builder = MaskBuilder(g, K, protected, max(1, cfg.attribution.max_batch // model.memory_factor))
-    target = penalty_objective(class_names, g)
-    penalty_rng = torch.Generator().manual_seed(int(seed) + 7919)       # draws of the penalised samples
-
     history = defaultdict(list)
     divergence = None
     mask, mask_log, swa = None, [], None
@@ -161,7 +160,7 @@ def train_fold(cfg: Config, images: torch.Tensor, labels: np.ndarray, train_idx:
 
         try:
             tr = _train_epoch(model, loader_tr, criterion, optimizer, device, augmenter, mask if penalise else None,
-                              g.lambda_reg, target, g.penalty_samples, penalty_rng)
+                              g.lambda_reg, g.penalty_samples)
         except FloatingPointError as e:
             divergence = {"epoch": epoch + 1, "lr": float(optimizer.param_groups[0]["lr"]),
                           "penalty": bool(penalise), "error": str(e)}

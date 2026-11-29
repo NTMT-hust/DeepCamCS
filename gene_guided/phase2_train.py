@@ -244,13 +244,11 @@ def describe_setup(cfg: Config) -> str:
             f"layout fitted on the training split, 0 reserved for empty pixels. Raw softmax probabilities.")
     if not g.enabled:
         return text + " Guidance: off."
-    a, b = g.penalty_pair
     return (text + f" Guidance: Grad-CAM mask on the validation split (top {g.topk_ratio * 100:g}% wrong-reason gene "
             f"pixels, frequency > {g.frequency_threshold:g}; gene pixels only; one mask per class; top "
-            f"{g.protect_top_fraction * 100:g}% genes by ANOVA never masked); penalty on ∇ₓ [log p({a}|x) − log "
-            f"p({b}|x)] for {a}/{b} samples, ∇ₓ log p(y|x) otherwise, λ = {g.lambda_reg:g}, from epoch "
-            f"{g.loss_start_epoch + 1}, on {g.penalty_samples} random samples per batch.")
-
+            f"{g.protect_top_fraction * 100:g}% genes by ANOVA never masked); penalty on the input gradient of "
+            f"the sum of class log-probabilities, lambda = {g.lambda_reg:g}, from epoch {g.loss_start_epoch + 1}, "
+            f"covering every batch sample in chunks of at most {g.penalty_samples}.")
 
 def summary_markdown(summary: dict, seeds: pd.DataFrame, cfg: Config) -> str:
     def cell(stats: dict, k: str) -> str:

@@ -2,9 +2,9 @@
 
 Only the settings of this method are options. The choices it fixes are part of the code, not the config:
 per-omics gene head, one SGD run with SWA, 0 reserved for empty pixels, Grad-CAM mask built on the
-validation split from gene pixels only with one mask per class, LumA/LumB pair penalty on a random subset of
-each batch, raw softmax probabilities (no calibration). Unknown keys and invalid values are rejected when the
-configuration is loaded, so a typo never silently falls back to a default.
+validation split from gene pixels only with one mask per class, all-class log-probability penalty on every
+training sample, raw softmax probabilities (no calibration). Unknown keys and invalid values are rejected
+when the configuration is loaded, so a typo never silently falls back to a default.
 """
 from __future__ import annotations
 
@@ -96,8 +96,8 @@ class GuidanceConfig:
     topk_ratio: float = 0.22                # per sample, top share of gene pixels by wrong-reason score
     frequency_threshold: float = 0.2        # keep pixels selected in > 20% of a class's samples
     protect_top_fraction: float = 0.5       # top 50% of each omics' genes by ANOVA F (training split) never masked
-    penalty_pair: list = field(default_factory=lambda: ["LumA", "LumB"])
-    penalty_samples: int = 4                # samples per batch that get the penalty (4 fit in 16 GB at batch 16)
+    penalty_pair: list = field(default_factory=lambda: ["LumA", "LumB"])  # legacy config key; ignored by current objective
+    penalty_samples: int = 4                # max samples per penalty chunk; all batch samples are evaluated
 
 
 @dataclass
@@ -212,11 +212,8 @@ def validate(cfg: Config) -> None:
     for key in ("frequency_threshold", "protect_top_fraction"):
         if not 0 <= getattr(g, key) < 1:
             raise ValueError(f"guidance.{key} must be in [0, 1), got {getattr(g, key)!r}")
-    pair = g.penalty_pair
-    if not (isinstance(pair, (list, tuple)) and len(pair) == 2 and pair[0] != pair[1]):
-        raise ValueError(f"guidance.penalty_pair must be two different class names, got {pair!r}")
     if not (_is_int(g.penalty_samples) and g.penalty_samples >= 1):
-        raise ValueError(f"guidance.penalty_samples must be an integer >= 1, got {g.penalty_samples!r}")
+        raise ValueError(f"guidance.penalty_samples (penalty chunk size) must be an integer >= 1, got {g.penalty_samples!r}")
     if not g.lambda_reg >= 0:
         raise ValueError(f"guidance.lambda_reg must be >= 0, got {g.lambda_reg!r}")
     if not 1 <= t.swa_start_epoch < t.epochs:
