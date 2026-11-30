@@ -1,0 +1,6 @@
+list,n_genes,n_sets_tested,n_significant,top_term,top_p_adjusted,significant_terms
+all_selected,1585,41,10,Estrogen Response Early,8.547622009311516e-09,Estrogen Response Early; Estrogen Response Late; mTORC1 Signaling; UV Response Dn; Epithelial Mesenchymal Transition; p53 Pathway; UV Response Up; TNF-alpha Signaling via NF-kB; Hedgehog Signaling; IL-2/STAT5 Signaling
+Basal_positive,400,41,3,Estrogen Response Early,1.78201565815468e-11,Estrogen Response Early; Estrogen Response Late; Androgen Response
+Her2_positive,400,41,2,Estrogen Response Early,2.872967826555247e-08,Estrogen Response Early; Estrogen Response Late
+LumA_positive,400,41,2,Estrogen Response Early,0.011021855367385246,Estrogen Response Early; Estrogen Response Late
+LumB_positive,400,41,1,UV Response Dn,0.0009031363090507898,UV Response Dn

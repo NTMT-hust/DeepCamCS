@@ -1,0 +1,5 @@
+"subtype","sign","n_features","n_mapped_genes","universe_size","GO_ontology","GO_tested","GO_significant","GO_top_term","GO_top_padj","KEGG_tested","KEGG_significant","KEGG_top_term","KEGG_top_padj"
+"Basal","positive",400,400,3217,"BP",2112,3,"tube formation",0.0216461187474436,203,1,"Estrogen signaling pathway",0.025612691382543
+"Her2","positive",400,400,3217,"BP",2175,0,"cellular response to steroid hormone stimulus",0.990823642320869,206,0,"ABC transporters",0.878185201195418
+"LumA","positive",400,400,3217,"BP",2136,0,"cardiac muscle cell action potential involved in contraction",0.126575473735631,196,0,"IgSF CAM signaling",0.5784123331199
+"LumB","positive",400,400,3217,"BP",2184,0,"cilium organization",0.998930084684635,213,0,"Apelin signaling pathway",0.887292718485184

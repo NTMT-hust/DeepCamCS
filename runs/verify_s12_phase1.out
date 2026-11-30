@@ -1,0 +1,35 @@
+21:11:26 | run dir : C:\Users\Admin\Documents\omics_gradcam_rival\runs\verify_s12
+phases  : 1 images
+21:11:26 | 
+############################## PHASE 1: images ##############################
+21:11:28 | [data] mRNA           3217 features x 789 samples
+21:11:28 | [data] Methylation    3139 features x 789 samples
+21:11:28 | [data] CNV            3105 features x 789 samples
+21:11:28 | [data] classes: Basal=137, Her2=66, LumA=408, LumB=178
+21:11:28 |   [images] seed 12 fold 1: layout fitted on 504 training samples
+21:12:12 |   [layout] mRNA         3217 features on 504 samples
+21:12:12 |   [layout] Methylation  3139 features on 504 samples
+21:12:12 |   [layout] CNV          3105 features on 504 samples
+21:12:14 |   [images] (789, 3, 240, 240) uint8 in 46.6s
+21:12:14 |   [images] seed 12 fold 2: layout fitted on 504 training samples
+21:12:45 |   [layout] mRNA         3217 features on 504 samples
+21:12:45 |   [layout] Methylation  3139 features on 504 samples
+21:12:45 |   [layout] CNV          3105 features on 504 samples
+21:12:47 |   [images] (789, 3, 240, 240) uint8 in 33.1s
+21:12:47 |   [images] seed 12 fold 3: layout fitted on 504 training samples
+21:13:20 |   [layout] mRNA         3217 features on 504 samples
+21:13:20 |   [layout] Methylation  3139 features on 504 samples
+21:13:20 |   [layout] CNV          3105 features on 504 samples
+21:13:23 |   [images] (789, 3, 240, 240) uint8 in 35.2s
+21:13:23 |   [images] seed 12 fold 4: layout fitted on 504 training samples
+21:13:53 |   [layout] mRNA         3217 features on 504 samples
+21:13:53 |   [layout] Methylation  3139 features on 504 samples
+21:13:53 |   [layout] CNV          3105 features on 504 samples
+21:13:55 |   [images] (789, 3, 240, 240) uint8 in 32.4s
+21:13:55 |   [images] seed 12 fold 5: layout fitted on 505 training samples
+21:14:25 |   [layout] mRNA         3217 features on 505 samples
+21:14:25 |   [layout] Methylation  3139 features on 505 samples
+21:14:25 |   [layout] CNV          3105 features on 505 samples
+21:14:28 |   [images] (789, 3, 240, 240) uint8 in 32.8s
+21:14:28 | 
+finished in 3.0 min - results in C:\Users\Admin\Documents\omics_gradcam_rival\runs\verify_s12

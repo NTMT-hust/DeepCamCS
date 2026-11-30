@@ -1,0 +1,4 @@
+2_training/ was imported from omics_gradcam_pipeline/runs/brca_gene_rival (trained 2026-11-30, 30 folds):
+gene_attributions.npz and predictions.csv per fold (keys/columns renamed to this pipeline's: pred, prob_<class>;
+the calibration columns, identical to the raw ones because calibration was off, dropped),
+summary.md / fold_metrics.csv / seed_metrics.csv as written by that run. Phases 3-7 were run here.

@@ -1,0 +1,82 @@
+21:10:23 | run dir : C:\Users\Admin\Documents\omics_gradcam_rival\runs\brca_gene_rival_imported
+phases  : 3 genes -> 4 merge -> 5 filter -> 6 pathway -> 7 go_kegg
+21:10:23 | 
+############################## PHASE 3: genes ##############################
+21:10:24 | [genes] 4734 attributed samples (6 seeds), omics ['mRNA', 'Methylation', 'CNV'], grouped by predicted label
+21:10:25 | # Gene selection (top 400, grouped by predicted label, median IG attribution)
+
+Selected features per label x omics (positive + negative):
+omics_type       CNV  Methylation  mRNA
+predicted_label                        
+Basal            800          800   800
+Her2             800          800   800
+LumA             800          800   800
+LumB             800          800   800
+
+Stability across 6 seeds (mean pairwise Jaccard of the top-K sets):
+omics_type                  CNV  Methylation   mRNA
+predicted_label sign                               
+Basal           negative  0.170        0.130  0.175
+                positive  0.168        0.203  0.435
+Her2            negative  0.204        0.173  0.201
+                positive  0.280        0.165  0.346
+LumA            negative  0.264        0.175  0.187
+                positive  0.258        0.274  0.270
+LumB            negative  0.204        0.194  0.235
+                positive  0.381        0.234  0.263
+21:10:25 | 
+############################## PHASE 4: merge ##############################
+21:10:25 | # Merged gene selection (top 400 per label x omics x sign)
+
+4977 unique (feature, omics) pairs | 3 omics
+  CNV         : 1839
+  mRNA        : 1585
+  Methylation : 1553
+
+PAM50 overlap:
+  CNV         : features are not gene symbols (e.g. chr1.102862306-104343987) -> not applicable
+  Methylation : features are not gene symbols (e.g. cg00003994) -> not applicable
+  mRNA        : 13/13 PAM50 genes measured here were selected (37 of the 50 are not in the data) -> CDH3, EGFR, FOXA1, KRT14, KRT17, KRT5, MIA, MLPH, MMP11, NAT1, PGR, SFRP1, TMEM45B
+      Basal    positive:  9  FOXA1, KRT14, KRT17, KRT5, MIA, MLPH, NAT1, PGR, SFRP1
+      Her2     positive:  8  CDH3, FOXA1, KRT17, KRT5, MLPH, NAT1, SFRP1, TMEM45B
+      LumA     positive:  7  EGFR, FOXA1, KRT17, KRT5, MIA, NAT1, PGR
+      LumB     positive:  4  FOXA1, MMP11, NAT1, PGR
+21:10:25 | 
+############################## PHASE 5: filter ##############################
+21:10:27 | [filter] mRNA          1585 of 3217 features kept (0 selected features not found) -> mRNA_filtered_selected.csv
+21:10:29 | [filter] Methylation   1553 of 3139 features kept (0 selected features not found) -> methylation_filtered_selected.csv
+21:10:30 | [filter] CNV           1839 of 3105 features kept (0 selected features not found) -> CNA_filtered_selected.csv
+21:10:30 | 
+############################## PHASE 6: pathway ##############################
+21:10:30 | [pathway] MSigDB_Hallmark_2020, universe 3214 measured genes (mRNA), BH-adjusted p <= 0.05:
+          list  n_genes  n_sets_tested  n_significant                top_term  top_p_adjusted
+  all_selected     1585             41             10 Estrogen Response Early    8.547622e-09
+Basal_positive      400             41              3 Estrogen Response Early    1.782016e-11
+ Her2_positive      400             41              2 Estrogen Response Early    2.872968e-08
+ LumA_positive      400             41              2 Estrogen Response Early    1.102186e-02
+ LumB_positive      400             41              1          UV Response Dn    9.031363e-04
+21:10:30 | 
+############################## PHASE 7: go_kegg ##############################
+21:10:30 | [go_kegg] C:/Program Files/R\R-4.6.2\bin\Rscript.exe C:\Users\Admin\Documents\omics_gradcam_rival\scripts\go_kegg_enrichment.R --dir C:\Users\Admin\Documents\omics_gradcam_rival\runs\brca_gene_rival_imported\3_selected_genes_top400 --k 400 --signs positive --omics mRNA --ont BP --padj 0.05 --out C:\Users\Admin\Documents\omics_gradcam_rival\runs\brca_gene_rival_imported\7_go_kegg
+21:11:08 |    subtype     sign n_mapped_genes GO_significant KEGG_significant
+21:11:08 |      Basal positive            400              3                1
+21:11:08 |       Her2 positive            400              0                0
+21:11:08 |       LumA positive            400              0                0
+21:11:08 |       LumB positive            400              0                0
+21:11:08 |   
+21:11:08 |   
+21:11:08 |   Universe: 3217 Entrez genes from 3217 measured mRNA features
+21:11:08 |   GO BP + KEGG | BH-adjusted p <= 0.05 | gene-set size 10-500 | K = 400 | signs: positive
+21:11:08 |   [Basal | positive] 400 features -> 400 Entrez genes
+21:11:08 |   Reading KEGG annotation online: "https://rest.kegg.jp/link/hsa/pathway"...
+21:11:08 |   Reading KEGG annotation online: "https://rest.kegg.jp/list/pathway/hsa"...
+21:11:08 |       GO: 3 significant of 2112 tested | KEGG: 1 significant of 203 tested
+21:11:08 |   [Her2 | positive] 400 features -> 400 Entrez genes
+21:11:08 |       GO: 0 significant of 2175 tested | KEGG: 0 significant of 206 tested
+21:11:08 |   [LumA | positive] 400 features -> 400 Entrez genes
+21:11:08 |       GO: 0 significant of 2136 tested | KEGG: 0 significant of 196 tested
+21:11:08 |   [LumB | positive] 400 features -> 400 Entrez genes
+21:11:08 |       GO: 0 significant of 2184 tested | KEGG: 0 significant of 213 tested
+21:11:08 |   Saved results to C:\Users\Admin\Documents\omics_gradcam_rival\runs\brca_gene_rival_imported\7_go_kegg
+21:11:08 | 
+finished in 0.8 min - results in C:\Users\Admin\Documents\omics_gradcam_rival\runs\brca_gene_rival_imported
